@@ -87,3 +87,79 @@ describe('EventBus core', () => {
     expect(bus.listenerCount('e')).toBe(0);
   });
 });
+
+describe('EventBus wildcards', () => {
+  test('single-segment wildcard matches one segment only', () => {
+    const bus = new EventBus();
+    const seen = [];
+    bus.on('user.*', (event) => seen.push(event));
+    bus.emit('user.created');
+    bus.emit('user.deleted');
+    bus.emit('user.created.synced');
+    bus.emit('order.placed');
+    expect(seen).toEqual(['user.created', 'user.deleted']);
+  });
+
+  test('double-star wildcard matches across segments', () => {
+    const bus = new EventBus();
+    const seen = [];
+    bus.on('user.**', (event) => seen.push(event));
+    bus.emit('user.created');
+    bus.emit('user.profile.updated');
+    bus.emit('order.placed');
+    expect(seen).toEqual(['user.created', 'user.profile.updated']);
+  });
+
+  test('wildcard listener receives event name as first argument before payload', () => {
+    const bus = new EventBus();
+    const calls = [];
+    bus.on('user.*', (event, payload) => calls.push([event, payload]));
+    bus.emit('user.created', { id: 1 });
+    expect(calls).toEqual([['user.created', { id: 1 }]]);
+  });
+
+  test('wildcard does not match exact-only event', () => {
+    const bus = new EventBus();
+    const exact = jest.fn();
+    const wild = jest.fn();
+    bus.on('user.created', exact);
+    bus.on('user.*', wild);
+    bus.emit('user.created', { id: 1 });
+    expect(exact).toHaveBeenCalledWith({ id: 1 });
+    expect(wild).toHaveBeenCalledWith('user.created', { id: 1 });
+  });
+
+  test('wildcard listener invocation order is exact-then-wildcard', () => {
+    const bus = new EventBus();
+    const calls = [];
+    bus.on('user.created', () => calls.push('exact'));
+    bus.on('user.*', () => calls.push('wild'));
+    bus.emit('user.created');
+    expect(calls).toEqual(['exact', 'wild']);
+  });
+
+  test('emit with wildcard event name throws', () => {
+    const bus = new EventBus();
+    expect(() => bus.emit('user.*')).toThrow(TypeError);
+  });
+
+  test('off on wildcard pattern removes only that subscription', () => {
+    const bus = new EventBus();
+    const a = jest.fn();
+    const b = jest.fn();
+    bus.on('user.*', a);
+    bus.on('user.*', b);
+    expect(bus.off('user.*', a)).toBe(true);
+    bus.emit('user.created');
+    expect(a).not.toHaveBeenCalled();
+    expect(b).toHaveBeenCalled();
+  });
+
+  test('listenerCount on a concrete event includes matching wildcards', () => {
+    const bus = new EventBus();
+    bus.on('user.created', () => {});
+    bus.on('user.*', () => {});
+    bus.on('order.*', () => {});
+    expect(bus.listenerCount('user.created')).toBe(2);
+  });
+});

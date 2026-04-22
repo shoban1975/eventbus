@@ -24,6 +24,25 @@ bus.emit('user.created', { name: 'Ada' });
 off();
 ```
 
+### Wildcard subscriptions
+
+`*` matches one path segment (any chars except `.`). `**` matches across
+segments. Wildcard listeners receive the resolved event name as the first
+argument before the payload.
+
+```js
+bus.on('user.*', (event, payload) => {
+  console.log('user activity:', event, payload);
+});
+
+bus.on('audit.**', (event, payload) => {
+  console.log('audit:', event, payload);
+});
+```
+
+For each `emit(event, ...args)`, exact listeners run first in registration
+order, then wildcard listeners run in registration order.
+
 ## API
 
 ### `new EventBus()`
@@ -32,7 +51,8 @@ Creates an empty bus.
 
 ### `bus.on(event, fn) -> off`
 
-Subscribe `fn` to `event`. Returns an unsubscribe function.
+Subscribe `fn` to `event`. Returns an unsubscribe function. If `event` contains
+`*` it is treated as a wildcard pattern.
 
 ### `bus.off(event, fn) -> boolean`
 
@@ -40,12 +60,13 @@ Remove `fn` from `event`. Returns `true` if a listener was removed.
 
 ### `bus.emit(event, ...args) -> number`
 
-Synchronously dispatch to all listeners. Returns the number of listeners that
-ran without throwing.
+Synchronously dispatch to all listeners. Throws if `event` contains `*`.
+Returns the number of listeners that ran without throwing.
 
 ### `bus.listenerCount(event) -> number`
 
-Number of currently registered listeners for `event`.
+Number of currently registered listeners for `event`, including matching
+wildcard subscriptions.
 
 ### `bus.drainErrors() -> Array<{event, error}>`
 
