@@ -87,3 +87,78 @@ describe('EventBus core', () => {
     expect(bus.listenerCount('e')).toBe(0);
   });
 });
+
+describe('EventBus once + hits', () => {
+  test('once fires the listener exactly one time', () => {
+    const bus = new EventBus();
+    const fn = jest.fn();
+    bus.once('e', fn);
+    bus.emit('e', 1);
+    bus.emit('e', 2);
+    bus.emit('e', 3);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(fn).toHaveBeenCalledWith(1);
+  });
+
+  test('once is removed before any subsequent emit observes it', () => {
+    const bus = new EventBus();
+    bus.once('e', () => {});
+    bus.emit('e');
+    expect(bus.listenerCount('e')).toBe(0);
+  });
+
+  test('once errors land in drainErrors and the listener is still removed', () => {
+    const bus = new EventBus();
+    bus.once('e', () => { throw new Error('boom'); });
+    expect(bus.emit('e')).toBe(0);
+    expect(bus.drainErrors()).toHaveLength(1);
+    expect(bus.listenerCount('e')).toBe(0);
+  });
+
+  test('once and on can coexist for the same event; on persists', () => {
+    const bus = new EventBus();
+    const onFn = jest.fn();
+    const onceFn = jest.fn();
+    bus.on('e', onFn);
+    bus.once('e', onceFn);
+    bus.emit('e');
+    bus.emit('e');
+    expect(onFn).toHaveBeenCalledTimes(2);
+    expect(onceFn).toHaveBeenCalledTimes(1);
+  });
+
+  test('on listeners run before once listeners within a single emit', () => {
+    const bus = new EventBus();
+    const calls = [];
+    bus.on('e', () => calls.push('on'));
+    bus.once('e', () => calls.push('once'));
+    bus.emit('e');
+    expect(calls).toEqual(['on', 'once']);
+  });
+
+  test('off removes a once listener registered for the same event', () => {
+    const bus = new EventBus();
+    const fn = jest.fn();
+    bus.once('e', fn);
+    expect(bus.off('e', fn)).toBe(true);
+    bus.emit('e');
+    expect(fn).not.toHaveBeenCalled();
+  });
+
+  test('hits counts every emit per event regardless of listener presence', () => {
+    const bus = new EventBus();
+    bus.emit('e');
+    bus.emit('e');
+    bus.emit('other');
+    expect(bus.hits('e')).toBe(2);
+    expect(bus.hits('other')).toBe(1);
+    expect(bus.hits('never')).toBe(0);
+  });
+
+  test('resetHits clears all counters', () => {
+    const bus = new EventBus();
+    bus.emit('e');
+    bus.resetHits();
+    expect(bus.hits('e')).toBe(0);
+  });
+});
