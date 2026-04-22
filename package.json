@@ -1,0 +1,17 @@
+{
+  "name": "eventbus",
+  "version": "0.1.0",
+  "description": "Tiny in-process event bus for Node.js",
+  "main": "src/index.js",
+  "license": "MIT",
+  "scripts": {
+    "test": "jest --colors=false"
+  },
+  "devDependencies": {
+    "jest": "29.7.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": ["**/tests/**/*.test.js"]
+  }
+}
